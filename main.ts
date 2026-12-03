@@ -9,7 +9,7 @@
 //
 // Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-import { cpSync, existsSync, lstatSync, mkdirSync, openSync, closeSync, readSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, readSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -142,7 +142,26 @@ if (existsSync(join(here, 'screenshots'))) {
 }
 
 try {
-  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
+  const dossier = buildDossier(out, caps);
+  writeFileSync(join(out, 'dossier.json'), dossier);
+  // Re-read what we wrote and confirm it parses and fits the cap, so a
+  // run never reports success while leaving a broken dossier behind.
+  const written = JSON.parse(
+    readFileSync(join(out, 'dossier.json'), 'utf8'),
+  );
+  const shotCount = Object.keys(written.images ?? {}).length;
+  // The competition's gate caps the dossier at 1.5 MiB, stricter than the
+  // kit's own DOSSIER_MAX_BYTES, so report against that number.
+  const dossierGateBytes = 1572864;
+  if (Buffer.byteLength(dossier) > dossierGateBytes) {
+    throw new Error(
+      `dossier.json is ${Buffer.byteLength(dossier)} bytes (gate max ${dossierGateBytes})`,
+    );
+  }
+  console.log(
+    `TANGGA KATA dossier OK: ${shotCount} screenshots, ` +
+      `${Buffer.byteLength(dossier)} bytes (gate max ${dossierGateBytes}).`,
+  );
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   const problems = findProblems(out);
