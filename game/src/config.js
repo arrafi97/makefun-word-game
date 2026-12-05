@@ -27,6 +27,12 @@ export const RARE_LETTER_POINTS = { J: 8, Q: 8, X: 8, Z: 8, K: 4, V: 4 };
 /** Extra points per climb in a row without a wrong guess or a hint. */
 export const STREAK_BONUS = 5;
 
+/** Clean climbs in a row that light the rally: the next climbed step
+ *  then pays RALLY_MULTIPLIER times its points. A wrong guess or a
+ *  hint puts the rally out before it pays. */
+export const RALLY_STEPS = 3;
+export const RALLY_MULTIPLIER = 2;
+
 /** Points a wrong guess costs (score never drops below zero). */
 export const WRONG_COST = 5;
 

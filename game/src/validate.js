@@ -45,13 +45,16 @@ export function firstCandidate(letter, length, used) {
  * Points for a climbed word: 10 per letter, a bonus for each rare
  * letter, and +5 for every step of the current streak past the first.
  * A landing (same length, only when no longer word exists) pays half.
+ * A rally step pays double: the rally is lit by three clean climbs in
+ * a row and spent on the next climb.
  */
-export function scoreFor(word, streak, isLanding) {
+export function scoreFor(word, streak, isLanding, rallyDouble = false) {
   const lower = word.toLowerCase();
   let points = POINTS_PER_LETTER * lower.length;
   for (const letter of lower) points += RARE_LETTER_POINTS[letter.toUpperCase()] ?? 0;
   points += STREAK_BONUS * Math.max(0, streak - 1);
   if (isLanding) points = Math.max(1, Math.floor(points * LANDING_FRACTION));
+  if (rallyDouble) points *= 2;
   return points;
 }
 

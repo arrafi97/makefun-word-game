@@ -1,4 +1,7 @@
 // TANGGA KATA — hand-in program (Node 22, standard library only).
+// v2: the rally mechanic (three clean climbs light a double-points
+// rally), a bigger dictionary (~2,080 words), bigger staircase tiles
+// with a climber and a summit flag, and shorter on-screen banners.
 //
 // What it does: copy this repo's game/ and screenshots/ into the output
 // directory, then write dossier.json with the kit's vendored

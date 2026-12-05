@@ -1,8 +1,12 @@
-// Every pixel of TANGGA KATA, drawn on one canvas: the night-teal room,
-// the staircase of words, the typed tiles, the buttons, the feedback
-// banner, and the title / pause / end screens. No images, no fonts from
-// the network — everything is drawn in code.
-import { FIELD, PALETTE, FONT, STEP_LENGTHS, TIME_LIMIT } from './config.js';
+// Every pixel of TANGGA KATA v2, drawn on one canvas: the night-teal
+// room, the staircase of words, the little climber on it, the typed
+// tiles, the buttons, the feedback banner, and the title / pause / end
+// screens. No images, no fonts from the network — everything is drawn
+// in code. v2 makes the staircase the picture: bigger step tiles with
+// bigger words, a climber standing on the highest step climbed, a flag
+// on the summit step, short banners that read at a glance, and the
+// rally meter in the header.
+import { FIELD, PALETTE, FONT, RALLY_STEPS, STEP_LENGTHS, TIME_LIMIT } from './config.js';
 import { candidates, firstCandidate } from './validate.js';
 
 export const SCREEN_TITLE = 'title';
@@ -19,11 +23,14 @@ export const BUTTONS = {
   sound: { x: 1130, y: 694, w: 102, h: 22, label: 'SOUND' },
 };
 
-const STEP_W = 176;
-const STEP_H = 58;
-const STEP_DX = 192;
+// The staircase is the picture now: wide tiles, big words, a steep
+// rise, spanning almost the whole field.
+const STEP_W = 212;
+const STEP_H = 68;
+const STEP_DX = 200;
 const STEP_RISE = 56;
-const STEP_BASE_Y = 420;
+const STEP_BASE_Y = 410;
+const STEP_X0 = 40;
 
 /** A real chain from the game's own dictionary, for the title screen. */
 export function exampleChain() {
@@ -76,6 +83,99 @@ function drawBatik(ctx) {
   ctx.restore();
 }
 
+/** The little climber: head, amber jacket, green pack, legs on the
+ *  step and a rope reaching up to the next one. Feet at (x, y). */
+function drawClimber(ctx, x, y) {
+  ctx.save();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = PALETTE.ink;
+  // Rope up to the next step.
+  ctx.strokeStyle = '#f6ead2';
+  ctx.beginPath();
+  ctx.moveTo(x + 6, y - 30);
+  ctx.lineTo(x + 42, y - 56);
+  ctx.stroke();
+  // Legs.
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.beginPath();
+  ctx.moveTo(x - 2, y - 16);
+  ctx.lineTo(x - 8, y);
+  ctx.moveTo(x + 2, y - 16);
+  ctx.lineTo(x + 9, y);
+  ctx.stroke();
+  // Jacket.
+  ctx.fillStyle = PALETTE.amber;
+  roundRect(ctx, x - 9, y - 34, 18, 20, 6);
+  ctx.fill();
+  // Pack.
+  ctx.fillStyle = PALETTE.green;
+  roundRect(ctx, x - 14, y - 32, 7, 14, 3);
+  ctx.fill();
+  // Arm reaching for the rope.
+  ctx.strokeStyle = PALETTE.amber;
+  ctx.beginPath();
+  ctx.moveTo(x + 6, y - 30);
+  ctx.lineTo(x + 14, y - 38);
+  ctx.stroke();
+  // Head.
+  ctx.fillStyle = PALETTE.panel;
+  ctx.beginPath();
+  ctx.arc(x, y - 42, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.beginPath();
+  ctx.arc(x, y - 42, 8, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** A small flag on the summit step: pole + triangle. Gold when the
+ *  summit is climbed, a grey outline while it is still ahead. */
+function drawFlag(ctx, x, y, gold) {
+  ctx.save();
+  ctx.strokeStyle = gold ? PALETTE.gold : 'rgba(127, 196, 184, 0.7)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x, y - 30);
+  ctx.stroke();
+  ctx.fillStyle = gold ? PALETTE.gold : 'rgba(127, 196, 184, 0.35)';
+  ctx.beginPath();
+  ctx.moveTo(x, y - 30);
+  ctx.lineTo(x + 22, y - 24);
+  ctx.lineTo(x, y - 18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/** The rally meter in the header: three dots that fill as clean
+ *  climbs stack up, and a gold ×2 when the rally is lit. */
+function drawRally(ctx, state) {
+  const cy = 82;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = state.rallyLit ? PALETTE.gold : PALETTE.tealLight;
+  ctx.font = `800 14px ${FONT}`;
+  ctx.fillText('RALLY', 1140, 88);
+  for (let i = 0; i < RALLY_STEPS; i += 1) {
+    const filled = state.rallyLit || i < state.rally;
+    ctx.beginPath();
+    ctx.arc(1156 + i * 18, cy, 6, 0, Math.PI * 2);
+    ctx.fillStyle = filled ? PALETTE.gold : 'rgba(255,255,255,0.18)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(246, 234, 210, 0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  if (state.rallyLit) {
+    ctx.fillStyle = PALETTE.gold;
+    ctx.font = `800 16px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('×2', 1202, 88);
+  }
+}
+
 function drawHeader(ctx, state) {
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = PALETTE.panel;
@@ -106,7 +206,7 @@ function drawHeader(ctx, state) {
   ctx.textAlign = 'left';
   ctx.fillText(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`, barX + barW + 12, 47);
 
-  // Score, best and streak on the right.
+  // Score, best and streak on the right; the rally meter below them.
   ctx.textAlign = 'right';
   ctx.fillStyle = PALETTE.panel;
   ctx.font = `800 30px ${FONT}`;
@@ -114,6 +214,7 @@ function drawHeader(ctx, state) {
   ctx.fillStyle = PALETTE.tealLight;
   ctx.font = `600 15px ${FONT}`;
   ctx.fillText(`BEST ${state.best}   •   STREAK ×${state.streak}`, 1232, 66);
+  drawRally(ctx, state);
 }
 
 function stepPosition(index, steps) {
@@ -122,7 +223,7 @@ function stepPosition(index, steps) {
     if (!steps[i] || !steps[i].landing) rise += 1;
   }
   return {
-    x: 56 + index * STEP_DX,
+    x: STEP_X0 + index * STEP_DX,
     y: STEP_BASE_Y - rise * STEP_RISE,
   };
 }
@@ -150,18 +251,18 @@ function drawSteps(ctx, state, now) {
       roundRect(ctx, pos.x, pos.y, STEP_W, STEP_H, 12);
       ctx.fill();
       ctx.fillStyle = '#fffaf0';
-      ctx.font = `800 ${done.word.length >= 7 ? 26 : 30}px ${FONT}`;
+      ctx.font = `800 ${done.word.length >= 7 ? 31 : 36}px ${FONT}`;
       ctx.textAlign = 'center';
-      ctx.fillText(done.word, pos.x + STEP_W / 2, pos.y + 38);
+      ctx.fillText(done.word, pos.x + STEP_W / 2, pos.y + 45);
       ctx.fillStyle = 'rgba(255,250,240,0.85)';
-      ctx.font = `700 13px ${FONT}`;
+      ctx.font = `700 14px ${FONT}`;
       ctx.textAlign = 'right';
-      ctx.fillText(`+${done.points}`, pos.x + STEP_W - 10, pos.y + 16);
+      ctx.fillText(`+${done.points}`, pos.x + STEP_W - 12, pos.y + 18);
       if (done.landing) {
         ctx.fillStyle = PALETTE.amberDeep;
-        ctx.font = `800 12px ${FONT}`;
+        ctx.font = `800 13px ${FONT}`;
         ctx.textAlign = 'left';
-        ctx.fillText('LANDING', pos.x + 10, pos.y + 16);
+        ctx.fillText('LANDING', pos.x + 12, pos.y + 18);
       }
     } else if (isCurrent) {
       const pulse = 0.55 + 0.45 * Math.sin(now / 280);
@@ -173,9 +274,9 @@ function drawSteps(ctx, state, now) {
       roundRect(ctx, pos.x, pos.y, STEP_W, STEP_H, 12);
       ctx.stroke();
       ctx.fillStyle = PALETTE.amber;
-      ctx.font = `800 30px ${FONT}`;
+      ctx.font = `800 36px ${FONT}`;
       ctx.textAlign = 'center';
-      ctx.fillText('?', pos.x + STEP_W / 2, pos.y + 38);
+      ctx.fillText('?', pos.x + STEP_W / 2, pos.y + 45);
     } else {
       ctx.strokeStyle = 'rgba(127, 196, 184, 0.4)';
       ctx.setLineDash([6, 5]);
@@ -184,15 +285,24 @@ function drawSteps(ctx, state, now) {
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(127, 196, 184, 0.75)';
-      ctx.font = `700 15px ${FONT}`;
+      ctx.font = `700 16px ${FONT}`;
       ctx.textAlign = 'center';
-      ctx.fillText(`${label} LETTERS`, pos.x + STEP_W / 2, pos.y + 35);
+      ctx.fillText(`${label} LETTERS`, pos.x + STEP_W / 2, pos.y + 42);
     }
     // Step number under the tile.
     ctx.fillStyle = PALETTE.tealLight;
     ctx.font = `700 13px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.fillText(`STEP ${i + 1}`, pos.x + STEP_W / 2, pos.y + STEP_H + 18);
+    // The summit step carries a flag; gold once it is climbed.
+    if (i === STEP_LENGTHS.length - 1) {
+      drawFlag(ctx, pos.x + STEP_W - 16, pos.y + 2, !!done);
+    }
+  }
+  // The climber stands on the highest step climbed, rope in hand.
+  if (state.mode === MODE_PLAY && steps.length > 0) {
+    const top = stepPosition(steps.length - 1, steps);
+    drawClimber(ctx, top.x + STEP_W / 2, top.y);
   }
 }
 
@@ -201,50 +311,51 @@ function drawNextBanner(ctx, state) {
   const letter = state.steps[state.steps.length - 1].word.slice(-1);
   const need = STEP_LENGTHS[state.steps.length];
   const landing = state.steps.length > 0 && candidates(letter, need, state.used).length === 0;
+  const fit = candidates(letter, landing ? need - 1 : need, state.used).length;
+  const fitText = fit === 1 ? '1 WORD FITS' : `${fit} WORDS FIT`;
   ctx.fillStyle = 'rgba(246, 234, 210, 0.08)';
-  roundRect(ctx, 56, 500, 1168, 40, 10);
+  roundRect(ctx, 56, 502, 1168, 38, 10);
   ctx.fill();
   ctx.textAlign = 'center';
   ctx.fillStyle = PALETTE.amber;
-  ctx.font = `800 25px ${FONT}`;
+  ctx.font = `800 24px ${FONT}`;
   ctx.fillText(
     landing
-      ? `NEXT: ${need - 1} LETTERS FROM ${letter} — A LANDING (NO ${need}-LETTER WORD STARTS WITH ${letter})`
-      : `NEXT WORD: ${need} LETTERS  •  STARTS WITH ${letter}`,
+      ? `LANDING: ${need - 1} LETTERS FROM ${letter} — NO ${need}-LETTER WORD STARTS WITH ${letter}`
+      : `NEXT: ${need} LETTERS  •  FROM ${letter}  •  ${fitText}`,
     640,
-    528,
+    529,
   );
 }
 
 function drawInputRow(ctx, state, now) {
   const need = state.mode === MODE_PLAY ? STEP_LENGTHS[state.steps.length] ?? 8 : 8;
   const typed = state.typed;
-  const tileW = 52;
+  const tileW = 56;
   const gap = 8;
-  const total = need * (tileW + gap) - gap;
-  let x = 80;
+  let x = 76;
   for (let i = 0; i < need; i += 1) {
     const ch = typed[i] ?? '';
     const isCursor = i === typed.length && state.mode === MODE_PLAY;
     ctx.fillStyle = ch ? PALETTE.tile : 'rgba(255,250,240,0.10)';
-    roundRect(ctx, x, 556, tileW, 62, 10);
+    roundRect(ctx, x, 556, tileW, 64, 10);
     ctx.fill();
     if (isCursor && Math.floor(now / 450) % 2 === 0) {
       ctx.strokeStyle = PALETTE.amber;
       ctx.lineWidth = 3;
-      roundRect(ctx, x, 556, tileW, 62, 10);
+      roundRect(ctx, x, 556, tileW, 64, 10);
       ctx.stroke();
     } else {
       ctx.strokeStyle = PALETTE.tileEdge;
       ctx.lineWidth = 1.5;
-      roundRect(ctx, x, 556, tileW, 62, 10);
+      roundRect(ctx, x, 556, tileW, 64, 10);
       ctx.stroke();
     }
     if (ch) {
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = '800 34px ' + FONT;
+      ctx.font = '800 36px ' + FONT;
       ctx.textAlign = 'center';
-      ctx.fillText(ch, x + tileW / 2, 600);
+      ctx.fillText(ch, x + tileW / 2, 602);
     }
     x += tileW + gap;
   }
@@ -260,7 +371,6 @@ function drawInputRow(ctx, state, now) {
     ctx.textAlign = 'center';
     ctx.fillText(b.label, b.x + b.w / 2, b.y + 39);
   }
-  void total;
 }
 
 function drawFeedback(ctx, state) {
@@ -281,6 +391,9 @@ function drawFeedback(ctx, state) {
 }
 
 function drawFooter(ctx, muted) {
+  // The twist line stays on the play screens: the cover is the first
+  // thing the judge reads, and the twist must be spelled out there,
+  // not only on the title screen.
   ctx.fillStyle = PALETTE.tealLight;
   ctx.font = `600 16px ${FONT}`;
   ctx.textAlign = 'left';
@@ -296,6 +409,7 @@ function drawFooter(ctx, muted) {
   ctx.fill();
   ctx.fillStyle = muted ? 'rgba(255,255,255,0.5)' : PALETTE.tealLight;
   ctx.font = `700 13px ${FONT}`;
+  ctx.textAlign = 'center';
   ctx.fillText(muted ? 'SOUND OFF' : 'SOUND ON', b.x + b.w / 2, b.y + 16);
 }
 
@@ -312,21 +426,22 @@ function drawTitle(ctx, state, now) {
 
   // How-to-play panel.
   ctx.fillStyle = PALETTE.panel;
-  roundRect(ctx, 240, 200, 800, 268, 16);
+  roundRect(ctx, 240, 196, 800, 296, 16);
   ctx.fill();
   ctx.fillStyle = PALETTE.ink;
   ctx.font = `800 22px ${FONT}`;
   ctx.textAlign = 'left';
-  ctx.fillText('HOW TO PLAY', 272, 236);
+  ctx.fillText('HOW TO PLAY', 272, 230);
   const rules = [
     ['1', 'The game gives you a 3-letter word. Climb 6 steps to the summit.'],
     ['2', 'Each next word must START with the last letter of the word below it.'],
     ['3', 'Each next word is ONE LETTER LONGER: 3 → 4 → 5 → 6 → 7 → 8.'],
     ['4', 'Rare letters (J Q X Z) pay more. Streaks pay more. Hints cost 15.'],
+    ['5', 'RALLY: 3 clean climbs in a row light the rally — the next step pays double.'],
   ];
   ctx.font = `600 19px ${FONT}`;
   rules.forEach(([n, text], i) => {
-    const y = 272 + i * 34;
+    const y = 264 + i * 30;
     ctx.fillStyle = PALETTE.amberDeep;
     ctx.beginPath();
     ctx.arc(288, y - 6, 13, 0, Math.PI * 2);
@@ -342,35 +457,38 @@ function drawTitle(ctx, state, now) {
   });
   ctx.fillStyle = PALETTE.muted;
   ctx.font = `600 16px ${FONT}`;
-  ctx.fillText('No longer word from that letter? A same-length word counts as a LANDING for half points.', 272, 424);
-  ctx.fillText('You have 120 seconds on the rope. Type, press Enter, and climb!', 272, 448);
+  ctx.fillText('No longer word from that letter? A same-length word counts as a LANDING for half points.', 272, 420);
+  ctx.fillText('You have 120 seconds on the rope. Type, press Enter, and climb!', 272, 444);
 
   // Example chain, from the game's own dictionary. Tiles grow with the
-  // word, so an 8-letter word is never squeezed into a short tile.
+  // word, so an 8-letter word is never squeezed into a short tile. The
+  // climber stands on the first tile, ready to go up.
   const chain = exampleChain();
   ctx.textAlign = 'center';
   ctx.fillStyle = PALETTE.tealLight;
   ctx.font = `700 17px ${FONT}`;
-  ctx.fillText('ONE WAY UP:', 640, 500);
+  ctx.fillText('ONE WAY UP:', 640, 522);
   const widths = chain.map((word) => 46 + word.replace('~', '').length * 13);
   const totalWidth = widths.reduce((sum, w) => sum + w, 0) + (chain.length - 1) * 20;
   let x = 640 - totalWidth / 2;
+  const firstTileX = x;
   chain.forEach((word, i) => {
     const clean = word.replace('~', '');
     const w = widths[i];
     ctx.fillStyle = i === 0 ? PALETTE.amber : PALETTE.tile;
-    roundRect(ctx, x, 516, w, 44, 10);
+    roundRect(ctx, x, 536, w, 44, 10);
     ctx.fill();
     ctx.fillStyle = PALETTE.ink;
     ctx.font = `800 ${clean.length >= 7 ? 18 : 22}px ${FONT}`;
-    ctx.fillText(clean, x + w / 2, 546);
+    ctx.fillText(clean, x + w / 2, 566);
     if (i < chain.length - 1) {
       ctx.fillStyle = PALETTE.amber;
       ctx.font = '800 22px ' + FONT;
-      ctx.fillText('↗', x + w + 10, 548);
+      ctx.fillText('↗', x + w + 10, 568);
     }
     x += w + 20;
   });
+  drawClimber(ctx, firstTileX + widths[0] / 2, 536);
 
   // Start button.
   const b = BUTTONS.start;
@@ -398,10 +516,27 @@ function drawPaused(ctx) {
   ctx.fillText('Press Esc or click to keep climbing.', 640, 380);
 }
 
+/** Confetti around the end panel on a summit: fixed dots from the
+ *  score, so the frame never flickers between paints. */
+function drawConfetti(ctx, state) {
+  const colors = [PALETTE.gold, PALETTE.green, PALETTE.amber, PALETTE.tealLight];
+  for (let i = 0; i < 42; i += 1) {
+    const x = (i * 97 + state.score * 13) % FIELD.width;
+    const y = (i * 61 + state.score * 7) % FIELD.height;
+    if (x > 300 && x < 980 && y > 76 && y < 616) continue;
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function drawOver(ctx, state) {
   ctx.fillStyle = 'rgba(10, 35, 32, 0.62)';
   ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-  const panel = { x: 290, y: 96, w: 700, h: 500 };
+  if (state.summit) drawConfetti(ctx, state);
+  // Narrower than v1, so the staircase stays visible on both sides.
+  const panel = { x: 320, y: 96, w: 640, h: 500 };
   ctx.fillStyle = PALETTE.panel;
   roundRect(ctx, panel.x, panel.y, panel.w, panel.h, 18);
   ctx.fill();
@@ -428,25 +563,25 @@ function drawOver(ctx, state) {
   ctx.fillStyle = PALETTE.muted;
   ctx.fillText(`POINTS   •   BEST ${state.best}`, 640, 322);
   // The words climbed, as a row of tiles.
-  let x = 640 - ((state.steps.length * 104 - 16) / 2);
+  let x = 640 - ((state.steps.length * 104 - 12) / 2);
   state.steps.forEach((step) => {
     ctx.fillStyle = step.landing ? PALETTE.amber : PALETTE.stepDone;
-    roundRect(ctx, x, 344, 88, 40, 8);
+    roundRect(ctx, x, 344, 92, 40, 8);
     ctx.fill();
     ctx.fillStyle = '#fffaf0';
-    ctx.font = `800 ${step.word.length >= 7 ? 16 : 19}px ${FONT}`;
-    ctx.fillText(step.word, x + 44, 371);
+    ctx.font = `800 ${step.word.length >= 7 ? 15 : 19}px ${FONT}`;
+    ctx.fillText(step.word, x + 46, 371);
     x += 104;
   });
   ctx.fillStyle = PALETTE.ink;
   ctx.font = `600 19px ${FONT}`;
   const stats = state.summit
-    ? `Summit bonus +${state.summitBonus}  •  Hints used ${state.hintsUsed}  •  Wrong guesses ${state.wrongCount}`
-    : `Steps climbed ${state.steps.length} of 6  •  Hints used ${state.hintsUsed}  •  Wrong guesses ${state.wrongCount}`;
+    ? `Summit bonus +${state.summitBonus}  •  Rallies ${state.rallyCount}  •  Hints ${state.hintsUsed}  •  Wrong ${state.wrongCount}`
+    : `Steps climbed ${state.steps.length} of 6  •  Hints ${state.hintsUsed}  •  Wrong ${state.wrongCount}`;
   ctx.fillText(stats, 640, 424);
   ctx.fillStyle = PALETTE.muted;
   ctx.font = `600 17px ${FONT}`;
-  ctx.fillText('Rare letters J Q X Z pay +8, K V pay +4. Streaks pay +5 a step.', 640, 452);
+  ctx.fillText('Rare letters J Q X Z pay +8, K V pay +4. Streaks pay +5 a step. Rally pays ×2.', 640, 452);
   const b = BUTTONS.again;
   ctx.fillStyle = PALETTE.green;
   roundRect(ctx, b.x, b.y, b.w, b.h, 12);

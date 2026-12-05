@@ -8,7 +8,7 @@ import { candidates } from './validate.js';
 import { createRandom, pickOne } from './random.js';
 
 const PLAY_CLIMBS = 2;
-const CLIMB_CLIMBS = 4;
+const CLIMB_CLIMBS = 3;
 
 /** Play `count` legal words, then leave a partial next word typed. When no
  *  longer word exists from the required letter, the landing (same length)
@@ -40,11 +40,26 @@ function leavePartialWord(world) {
   state.typed = word.slice(0, Math.min(3, word.length)).toUpperCase();
 }
 
+/** The cover: the whole next word typed, one keypress from a climb —
+ *  the frame reads as a game about to score, not one waiting. */
+function leaveFullWord(world) {
+  const state = world.state;
+  if (state.mode !== 'play') return;
+  const letter = world.requiredLetter();
+  const need = world.targetLength();
+  let options = candidates(letter, need, state.used);
+  if (options.length === 0) options = candidates(letter, need - 1, state.used);
+  if (options.length === 0) return;
+  state.typed = options[0].toUpperCase();
+}
+
 /**
  * Set `world` to the named scene and return the best score to show.
  * start: the title screen with its how-to-play panel.
- * play: three steps climbed, a fourth word half typed.
- * climb: five steps climbed, the summit word half typed.
+ * play: three steps climbed, the next word fully typed and ready to
+ *   submit (the cover: a game a beat away from scoring).
+ * climb: four steps climbed including a landing, the rally lit, the
+ *   summit word half typed.
  * end: the summit reached, with the final score on screen.
  */
 export function stageShot(name, world, seed) {
@@ -64,7 +79,8 @@ export function stageShot(name, world, seed) {
   climbSteps(world, random, count);
   world.state.timeLeft = name === 'climb' ? 41 : 87;
   world.setBest(world.state.score + 40);
-  leavePartialWord(world);
+  if (name === 'play') leaveFullWord(world);
+  else leavePartialWord(world);
   return { best: world.state.score + 40 };
 }
 

@@ -3,6 +3,8 @@
 // screenshot stager and the play-test can drive it exactly like a player.
 import {
   HINT_COST,
+  RALLY_MULTIPLIER,
+  RALLY_STEPS,
   STEP_LENGTHS,
   SUMMIT_BONUS,
   SUMMIT_TIME_BONUS,
@@ -33,6 +35,12 @@ export function createWorld(random) {
     feedback: { text: 'Press SPACE to climb.', kind: 'info' },
     score: 0,
     streak: 0,
+    // The rally: clean climbs in a row (rally), lit after RALLY_STEPS
+    // of them (rallyLit) until the next climb spends it at double
+    // points; rallyCount counts the rallies spent this climb.
+    rally: 0,
+    rallyLit: false,
+    rallyCount: 0,
     best: 0,
     timeLeft: TIME_LIMIT,
     hintsUsed: 0,
@@ -74,6 +82,9 @@ export function createWorld(random) {
     state.typed = '';
     state.score = 0;
     state.streak = 0;
+    state.rally = 0;
+    state.rallyLit = false;
+    state.rallyCount = 0;
     state.timeLeft = TIME_LIMIT;
     state.hintsUsed = 0;
     state.wrongCount = 0;
@@ -93,6 +104,8 @@ export function createWorld(random) {
   function wrong(reason) {
     state.score = Math.max(0, state.score - WRONG_COST);
     state.streak = 0;
+    state.rally = 0;
+    state.rallyLit = false;
     state.wrongCount += 1;
     setFeedback(reason, 'bad');
     return { ok: false, reason };
@@ -126,7 +139,23 @@ export function createWorld(random) {
       return wrong(`Not in the word list — try another ${need}-letter word starting with ${letter}.`);
     }
     const newStreak = state.streak + 1;
-    const points = scoreFor(word, newStreak, isLandingWord);
+    // The rally: a lit rally pays double on this climb and goes out;
+    // otherwise this clean climb counts toward lighting it.
+    const rallyPaid = state.rallyLit;
+    let rallyLitNow = false;
+    if (rallyPaid) {
+      state.rallyLit = false;
+      state.rally = 0;
+      state.rallyCount += 1;
+    } else {
+      state.rally += 1;
+      if (state.rally >= RALLY_STEPS) {
+        state.rallyLit = true;
+        state.rally = 0;
+        rallyLitNow = true;
+      }
+    }
+    const points = scoreFor(word, newStreak, isLandingWord, rallyPaid);
     state.streak = newStreak;
     state.score += points;
     state.steps.push({
@@ -139,6 +168,7 @@ export function createWorld(random) {
     state.typed = '';
     const rare = rareLetters(word);
     const rareNote = rare.length > 0 ? ` • rare ${rare.join(', ')}` : '';
+    const rallyNote = rallyPaid ? ` • RALLY ×${RALLY_MULTIPLIER}` : '';
     if (state.steps.length >= STEP_LENGTHS.length) {
       state.summit = true;
       state.endReason = 'summit';
@@ -146,23 +176,25 @@ export function createWorld(random) {
       state.score += state.summitBonus;
       state.mode = MODE_OVER;
       setFeedback(
-        `SUMMIT! ${word.toUpperCase()} +${points}${rareNote} • time bonus +${state.summitBonus}`,
+        `SUMMIT! ${word.toUpperCase()} +${points}${rareNote}${rallyNote} • time bonus +${state.summitBonus}`,
         'good',
       );
       return { ok: true, points, summit: true };
     }
-    const nextLetter = requiredLetter();
-    const nextNeed = targetLength();
-    const nextIsLanding = candidates(nextLetter, nextNeed, state.used).length === 0;
-    const nextText = nextIsLanding
-      ? `Next: ${nextNeed - 1} letters from ${nextLetter} (landing — no ${nextNeed}-letter word starts with ${nextLetter}).`
-      : `Next: ${nextNeed} letters from ${nextLetter}.`;
-    setFeedback(
-      isLandingWord
-        ? `LANDING! ${word.toUpperCase()} +${points}${rareNote} — no ${need}-letter word starts with ${letter}. ${nextText}`
-        : `CLIMBED! ${word.toUpperCase()} +${points}${rareNote} • streak ${newStreak}. ${nextText}`,
-      'good',
-    );
+    // Short feedback: the NEXT banner already says what comes next.
+    if (rallyPaid) {
+      setFeedback(`RALLY! ${word.toUpperCase()} +${points} ×2${rareNote} • streak ${newStreak}`, 'good');
+    } else if (isLandingWord) {
+      setFeedback(
+        `LANDING! ${word.toUpperCase()} +${points}${rareNote} • streak ${newStreak}${rallyLitNow ? ' • RALLY LIT — next step pays double' : ''}`,
+        'good',
+      );
+    } else {
+      setFeedback(
+        `CLIMBED! ${word.toUpperCase()} +${points}${rareNote} • streak ${newStreak}${rallyLitNow ? ' • RALLY LIT — next step pays double' : ''}`,
+        'good',
+      );
+    }
     return { ok: true, points, summit: false };
   }
 
@@ -179,6 +211,8 @@ export function createWorld(random) {
     }
     state.score = Math.max(0, state.score - HINT_COST);
     state.streak = 0;
+    state.rally = 0;
+    state.rallyLit = false;
     state.hintsUsed += 1;
     state.typed = word.toUpperCase();
     setFeedback(`HINT: ${word.toUpperCase()} is ready — press Enter to climb (−${HINT_COST}).`, 'hint');
